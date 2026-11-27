@@ -19,7 +19,7 @@ wsl --install --web-download -d Debian
 winget install -e --id Git.Git
 # open a new terminal so git is on PATH
 git clone https://github.com/IshDeath/dev-setup.git $HOME\dev-setup
-powershell -ExecutionPolicy Bypass -File $HOME\dev-setup\scripts\install-windows.ps1          # add -Work on a work machine
+powershell -ExecutionPolicy Bypass -File $HOME\dev-setup\scripts\install-windows.ps1
 ```
 
 ```bash
@@ -56,7 +56,6 @@ Both installers are safe to re-run. Already-installed items are skipped, and exi
 | Remote access | `PuTTY.PuTTY`, `WinSCP.WinSCP`, `mRemoteNG.mRemoteNG` |
 | Network | `Insecure.Nmap`, `WiresharkFoundation.Wireshark` |
 | Utilities | `Microsoft.PowerToys` |
-| `-Work` only | `Oracle.JavaRuntimeEnvironment` (Java 8), `ApacheFriends.Xampp.8.2`, PS modules `ExchangeOnlineManagement` + `Microsoft.Graph.Authentication`, plus everything in [Work laptop: AS400 / DBeaver](#work-laptop-as400--dbeaver) |
 
 The scripts run under the built-in Windows PowerShell 5.1 (`powershell -File ...`), so they work on a fresh machine before PowerShell 7 is installed. They install PowerShell 7 (`pwsh`) as part of the core apps.
 
@@ -71,60 +70,29 @@ It also:
 - sets git `core.editor "code --wait"`, `init.defaultBranch main`, and `pull.rebase false`, and asks for `user.name` and `user.email` if they aren't set
 
 - installs **Sysmon** with the [SwiftOnSecurity config](windows/sysmon/README.md) (`scripts/install-sysmon.ps1`, UAC prompt). If Sysmon is already installed, it updates the config in place
-- clones the private repos `IshDeath/claude-config` and `IshDeath/maddenco-docs` into `$HOME` and runs `claude-config\install.ps1` (see [Claude Code config](#claude-code-config))
+- clones the private repo `IshDeath/claude-config` into `$HOME` and runs `claude-config\install.ps1` (see [Claude Code config](#claude-code-config))
 
-Flags: `-Work`, `-SkipApps` (config only), `-SkipConfig` (don't touch VS Code or Terminal settings), `-SkipClaudeConfig`, `-SkipSysmon`.
+Flags: `-SkipApps` (config only), `-SkipConfig` (don't touch VS Code or Terminal settings), `-SkipClaudeConfig`, `-SkipSysmon`.
 
 ### Claude Code config
 
-My skills, OneNote scripts, hooks, settings and global `CLAUDE.md` live in the **private** repo [IshDeath/claude-config](https://github.com/IshDeath/claude-config). The MaddenCo docs live in the private repo [IshDeath/maddenco-docs](https://github.com/IshDeath/maddenco-docs). On Windows, `install-windows.ps1` clones both and runs the installer. The first clone asks you to sign in to GitHub as IshDeath.
+My skills, OneNote scripts, hooks, settings and global `CLAUDE.md` live in the **private** repo [IshDeath/claude-config](https://github.com/IshDeath/claude-config). On Windows, `install-windows.ps1` clones it and runs the installer. The first clone asks you to sign in to GitHub as IshDeath.
 
 After that, on each machine:
 
 - run `powershell.exe -NoProfile -File $HOME\.claude\scripts\onenote\list_sections.ps1` and set `ONENOTE_DOC_SECTION_ID` (see the claude-config README)
-- fill in `$HOME\maddenco-docs\.env` with the AS400 host and read-only credentials if you need `query_as400.py`
 
 Inside WSL, once SSH keys are set up:
 
 ```bash
 curl -fsSL https://claude.ai/install.sh | bash        # Claude Code
 git clone git@github.com:IshDeath/claude-config.git ~/claude-config
-git clone git@github.com:IshDeath/maddenco-docs.git ~/maddenco-docs
 ~/claude-config/install.sh
 ```
 
 ### Manual installs (not on winget)
 
 - **Xshell 8** (NetSarang)
-- **Work:** IBM Data Server Client
-- **Work, PHP on Windows:** the `php_ibm_db2.dll` extension. Copy it into PHP's `ext\` folder and add `extension=php_ibm_db2.dll` to `php.ini`. It needs the IBM Data Server Client.
-
-### Work laptop: AS400 / DBeaver
-
-`scripts/install-work.ps1` runs as part of `install-windows.ps1 -Work`. You can also run it on its own. It sets up:
-
-| Piece | How |
-|---|---|
-| **JTOpen JDBC jar** (`jt400-21.0.6.jar`) | Downloads it from Maven Central into `C:\ITFiles\JTOpen`, checks the SHA1, and sets the user env var `AS400_JAR` (`query_as400.py` reads it) |
-| **IBM i Access ODBC Driver** | Installs it silently from `Image64a\cwbinstall.msi` inside the IBM zip you pass with `-OdbcZip` |
-| **IBM i Access Client Solutions** | Runs `install_acs_64_allusers.js` from the ACS zip you pass with `-AcsZip` (uses Java from Temurin 21) |
-| **DBeaver connections** | Fills in `work/dbeaver/data-sources.template.json` (AS400 + MySQL) with the hosts you enter, and writes it to DBeaver's workspace. No passwords are stored; DBeaver asks on first connect and downloads its own drivers |
-| **Python** | `pyodbc`, `JayDeBeApi` and `JPype1` are in `windows/requirements.txt` |
-
-The IBM installers are licensed and need an IBM ID, so they are **not** in this repo. Download them from
-<https://www.ibm.com/support/pages/ibm-i-access-client-solutions> ("IBM i Access Client Solutions" and
-"IBM i Access - Windows Application Package"), then:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\install-work.ps1 `
-  -OdbcZip "$HOME\Downloads\IBMiAccess_v1r1_WindowsAP_English.zip" `
-  -AcsZip  "$HOME\Downloads\<ACS zip>.zip" `
-  -As400Host <ip> -MysqlHost <ip> -MysqlDb <db>
-```
-
-Anything you leave out is skipped or prompted for. Steps that are already done (driver installed, ACS present) are skipped. Close DBeaver before running it.
-
-Hosts are placeholders in the template (`{{AS400_HOST}}` etc.). Don't commit real internal IPs here, because this repo is public.
 
 ### Keeping the Windows config in sync
 
@@ -139,7 +107,7 @@ powershell -ExecutionPolicy Bypass -File scripts\powertoys.ps1 -Export
 git diff        # check that no machine-specific paths, IPs or hostnames crept in
 ```
 
-Keep machine- or work-specific VS Code settings (Code for IBM i connections, UNC hosts, Remote-SSH hosts) out of the repo's `settings.json`.
+Keep machine- or work-specific VS Code settings (UNC hosts, Remote-SSH hosts, internal connections) out of the repo's `settings.json`.
 
 ---
 
@@ -273,7 +241,7 @@ Host github-personal
 
 Then clone with `git clone git@github-personal:IshDeath/dev-setup.git`.
 
-On Windows, HTTPS remotes in the form `https://IshDeath@github.com/IshDeath/<repo>.git` make Git Credential Manager use the personal login. `gh auth switch --user IshDeath` (or `--user IDeathe`) switches the gh CLI account.
+On Windows, HTTPS remotes in the form `https://IshDeath@github.com/IshDeath/<repo>.git` make Git Credential Manager use the personal login. `gh auth switch --user <account>` switches the gh CLI account.
 
 #### Reusing existing keys from Windows (work machine)
 
@@ -364,12 +332,10 @@ rm -rf ~/.config/nvim/.git
 ```
 scripts/install-windows.ps1   Windows bootstrap: winget apps, fonts, VS Code, Terminal, Python, git
 scripts/install-fonts.ps1     per-user font install (called by install-windows.ps1)
-scripts/install-work.ps1      work extras: JTOpen jar, IBM i Access ODBC + ACS, DBeaver connections
 scripts/powertoys.ps1         save (-Export) / restore (-Import) PowerToys settings
 scripts/install-sysmon.ps1    install Sysmon / update its config (self-elevates)
 windows/sysmon/               SwiftOnSecurity sysmon-config (CC BY 4.0)
 windows/powertoys/            PowerToys settings (per-module JSON)
-work/dbeaver/                 DBeaver connection template (placeholder hosts)
 scripts/install.sh            Debian WSL bootstrap
 vscode/settings.json          VS Code user settings (machine-specific entries removed)
 vscode/keybindings.json       VS Code keybindings

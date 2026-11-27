@@ -11,6 +11,3 @@ tqdm
 
 # Databases
 PyMySQL
-pyodbc        # IBM i Access ODBC (invoice-trace)
-JayDeBeApi    # JTOpen JDBC (query_as400.py); needs Java
-JPype1

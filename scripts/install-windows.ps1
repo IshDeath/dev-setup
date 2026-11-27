@@ -11,10 +11,6 @@
   Run from a normal (non-admin) PowerShell. Some installers will raise a UAC prompt.
 
     powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
-    powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1 -Work
-
-.PARAMETER Work
-  Also install work-only tools (Java 8 JRE, XAMPP, Exchange Online / Microsoft Graph modules).
 
 .PARAMETER SkipApps
   Skip the winget installs (only apply config).
@@ -23,13 +19,12 @@
   Skip copying VS Code / Windows Terminal config.
 
 .PARAMETER SkipClaudeConfig
-  Skip cloning the private claude-config + maddenco-docs repos and installing the Claude Code config.
+  Skip cloning the private claude-config repo and installing the Claude Code config.
 
 .PARAMETER SkipSysmon
   Skip installing Sysmon (SwiftOnSecurity config). It asks for admin (UAC) when it runs.
 #>
 param(
-    [switch]$Work,
     [switch]$SkipApps,
     [switch]$SkipConfig,
     [switch]$SkipClaudeConfig,
@@ -95,15 +90,9 @@ $Core = @(
     'Microsoft.PowerToys'
 )
 
-$WorkApps = @(
-    'Oracle.JavaRuntimeEnvironment'   # Java 8, for legacy IBM tooling
-    'ApacheFriends.Xampp.8.2'
-)
-
 if (-not $SkipApps) {
     Step 'winget packages'
     $Core | ForEach-Object { Install-WingetPackage $_ }
-    if ($Work) { $WorkApps | ForEach-Object { Install-WingetPackage $_ } }
     Update-SessionPath
 }
 
@@ -175,36 +164,23 @@ if (Get-Command py -ErrorAction SilentlyContinue) {
     Write-Warning 'py launcher not on PATH yet. Open a new terminal and re-run with -SkipApps.'
 }
 
-# --- Claude Code config (private repos) --------------------------------------
+# --- Claude Code config (private repo) ---------------------------------------
 if (-not $SkipClaudeConfig) {
-    Step 'Claude Code config (IshDeath/claude-config + maddenco-docs, private)'
+    Step 'Claude Code config (IshDeath/claude-config, private)'
     if (Get-Command git -ErrorAction SilentlyContinue) {
         # The IshDeath@ prefix makes Git Credential Manager use the personal GitHub login
         # (a browser sign-in prompt the first time).
-        foreach ($name in 'claude-config', 'maddenco-docs') {
-            $dest = Join-Path $HOME $name
-            if (Test-Path (Join-Path $dest '.git')) { Write-Host "  [skip] $dest exists"; continue }
-            git clone "https://IshDeath@github.com/IshDeath/$name.git" $dest
-            if ($LASTEXITCODE -ne 0) { Write-Warning "clone of $name failed; re-run later with -SkipApps" }
+        $dest = Join-Path $HOME 'claude-config'
+        if (Test-Path (Join-Path $dest '.git')) { Write-Host "  [skip] $dest exists" }
+        else {
+            git clone 'https://IshDeath@github.com/IshDeath/claude-config.git' $dest
+            if ($LASTEXITCODE -ne 0) { Write-Warning 'clone of claude-config failed; re-run later with -SkipApps' }
         }
-        $cc = Join-Path $HOME 'claude-config\install.ps1'
-        if (Test-Path $cc) { & $cc -MaddenCoDocs (Join-Path $HOME 'maddenco-docs') }
+        $cc = Join-Path $dest 'install.ps1'
+        if (Test-Path $cc) { & $cc }
     } else {
         Write-Warning 'git not on PATH yet. Open a new terminal and re-run with -SkipApps.'
     }
-}
-
-# --- Work extras -------------------------------------------------------------
-if ($Work) {
-    Step 'PowerShell modules (work)'
-    foreach ($m in 'ExchangeOnlineManagement', 'Microsoft.Graph.Authentication') {
-        if (-not (Get-InstalledModule $m -ErrorAction SilentlyContinue)) {
-            Install-Module $m -Scope CurrentUser -Force -AllowClobber
-        }
-    }
-
-    # AS400: JTOpen jar, IBM i Access ODBC + ACS, DBeaver connections
-    & (Join-Path $PSScriptRoot 'install-work.ps1')
 }
 
 Write-Host @"
@@ -212,5 +188,4 @@ Write-Host @"
 Done. Still manual (see README):
   - wsl --install -d Debian   (admin PowerShell, then reboot), then run scripts/install.sh inside Debian
   - Sign in: gh auth login, Claude Code (claude), VS Code Settings Sync if you use it
-$(if ($Work) { '  - Work: IBM Data Server Client + php_ibm_db2, Xshell (not on winget)' })
 "@
