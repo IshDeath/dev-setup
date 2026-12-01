@@ -179,12 +179,6 @@ sudo usermod -aG docker $USER
 
 Then run `wsl --shutdown` from PowerShell and reopen Debian. After that, `docker ps` should work without sudo.
 
-Private registry (work):
-
-```bash
-docker login registry.kmdevlab.com
-```
-
 ### SSH keys
 
 Use a **separate key for each machine and each purpose**. Never commit private keys to this repo. `.gitignore` blocks `id_*` as a backstop.
