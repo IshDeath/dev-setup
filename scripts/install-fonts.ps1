@@ -10,6 +10,11 @@ New-Item -ItemType Directory -Force $userFonts | Out-Null
 
 Get-ChildItem $fontDir -Filter *.ttf | ForEach-Object {
     $dest = Join-Path $userFonts $_.Name
+    # Already installed (and locked by Windows once loaded): skip instead of failing the re-run.
+    if ((Test-Path $dest) -and (Get-FileHash $dest).Hash -eq (Get-FileHash $_.FullName).Hash) {
+        Write-Host "[skip] $($_.Name)"
+        return
+    }
     Copy-Item $_.FullName $dest -Force
     New-ItemProperty -Path $regPath -Name "$($_.BaseName) (TrueType)" -Value $dest -PropertyType String -Force | Out-Null
     Write-Host "Installed $($_.Name)"
