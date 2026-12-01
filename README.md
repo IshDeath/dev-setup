@@ -90,10 +90,6 @@ git clone git@github.com:IshDeath/claude-config.git ~/claude-config
 ~/claude-config/install.sh
 ```
 
-### Manual installs (not on winget)
-
-- **Xshell 8** (NetSarang)
-
 ### Keeping the Windows config in sync
 
 When you change settings on a machine, copy them back into the repo and commit:

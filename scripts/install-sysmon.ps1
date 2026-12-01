@@ -10,10 +10,15 @@
   Also sets the Sysmon/Operational event log to -LogSizeMB (default 64 MB).
 
     powershell -ExecutionPolicy Bypass -File .\scripts\install-sysmon.ps1
+
+  -SysmonExe <path>: use an already-downloaded Sysmon64.exe instead of winget. Handy when
+  the admin account is a separate user whose winget isn't set up (0x8a15000f): run
+  `winget install Microsoft.Sysinternals.Sysmon` as your normal user, then pass that exe here.
 #>
 param(
     [string]$Config = (Join-Path (Split-Path $PSScriptRoot -Parent) 'windows\sysmon\sysmonconfig.xml'),
-    [int]$LogSizeMB = 64
+    [int]$LogSizeMB = 64,
+    [string]$SysmonExe
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,9 +27,10 @@ $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
     [Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Write-Host 'Sysmon needs admin. Relaunching elevated...'
-    $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @(
-        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"",
-        '-Config', "`"$Config`"", '-LogSizeMB', $LogSizeMB)
+    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"",
+                  '-Config', "`"$Config`"", '-LogSizeMB', $LogSizeMB)
+    if ($SysmonExe) { $relaunch += @('-SysmonExe', "`"$SysmonExe`"") }
+    $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList $relaunch
     if ($p.ExitCode -ne 0) { throw "Elevated Sysmon install exited with code $($p.ExitCode)" }
     return
 }
@@ -37,6 +43,10 @@ if ($svc) {
     $exe = (Get-CimInstance Win32_Service -Filter "Name='Sysmon64'").PathName.Trim('"')
     Write-Host "Sysmon already installed ($exe). Updating config..."
     & $exe -c $Config
+} elseif ($SysmonExe) {
+    if (-not (Test-Path $SysmonExe)) { throw "SysmonExe not found: $SysmonExe" }
+    Write-Host "Installing Sysmon from $SysmonExe ..."
+    & $SysmonExe -accepteula -i $Config
 } else {
     winget install --id Microsoft.Sysinternals.Sysmon -e --accept-package-agreements --accept-source-agreements --disable-interactivity
     $exe = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages", "$env:ProgramFiles\WinGet\Packages" `
